@@ -2,14 +2,13 @@
 
 [中文文档](README.zh.md)
 
-Command-line tool for the [Ares](https://github.com/xushuhui/ares) framework. Aresctl helps you develop Ares applications faster with code generation, OpenAPI documentation, and GORM model generation.
+Command-line tool for the [Ares](https://github.com/xushuhui/ares) framework. Aresctl helps you develop Ares applications faster with code generation and OpenAPI documentation.
 
 ## Features
 
 - **Project Scaffolding** - Create new Ares projects from template
 - **Code Generation** - Generate handlers and CRUD code from templates
 - **OpenAPI Generation** - Automatically generate OpenAPI 3.0 specifications from your Go code
-- **GORM Code Generation** - Generate GORM models and query code from database schema
 
 ## Installation
 
@@ -59,32 +58,9 @@ Navigate to your Ares project directory and run:
 aresctl openapi
 ```
 
-This will generate an `openapi.yaml` file in your project root by analyzing:
+This will generate an `openapi.json` file in your project root by analyzing:
 - Route definitions in `internal/server/`
 - API structures in `api/`
-
-### Generate GORM Code
-
-Run in your project root:
-
-```bash
-aresctl gen
-```
-
-`gen` reads `gorm.yaml` from the current directory.
-
-Minimum `gorm.yaml` example (MySQL only):
-
-```yaml
-version: "0.1"
-database:
-  dsn: "user:pass@tcp(127.0.0.1:3306)/your_db?charset=utf8mb4&parseTime=True&loc=Local"
-  db: "mysql"
-  tables: []
-  outPath: "./dao/query"
-```
-
-If `tables` is empty, it will generate for all tables.
 
 ## Project Structure
 
@@ -98,7 +74,7 @@ your-project/
 ├── api/
 │   ├── user.go              # Request/Response structures
 │   └── response.go          # Common response types
-└── openapi.yaml             # Generated file
+└── openapi.json             # Generated file
 ```
 
 ### Route Definition Format
@@ -140,20 +116,6 @@ type UserResponse struct {
 }
 ```
 
-## Shell Autocompletion
-
-Aresctl supports shell autocompletion for bash, zsh, fish, and PowerShell.
-
-**Setup for Zsh:**
-```bash
-source <(aresctl completion zsh)
-```
-
-**Setup for Bash:**
-```bash
-source <(aresctl completion bash)
-```
-
 ## Help
 
 ```bash
@@ -161,7 +123,6 @@ aresctl --help
 aresctl new --help
 aresctl generate --help
 aresctl openapi --help
-aresctl gen --help
 ```
 
 ## Development

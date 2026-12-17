@@ -2,14 +2,13 @@
 
 [English](README.md)
 
-[Ares](https://github.com/xushuhui/ares) 框架的命令行工具。Aresctl 通过代码生成、OpenAPI 文档生成和 GORM 模型生成等功能，帮助你更快地开发 Ares 应用。
+[Ares](https://github.com/xushuhui/ares) 框架的命令行工具。Aresctl 通过代码生成和 OpenAPI 文档生成等功能，帮助你更快地开发 Ares 应用。
 
 ## 特性
 
 - **项目脚手架** - 从模板创建新的 Ares 项目
 - **代码生成** - 从模板生成 handler 和 CRUD 代码
 - **OpenAPI 生成** - 自动从 Go 代码生成 OpenAPI 3.0 规范
-- **GORM 代码生成** - 从数据库 schema 生成 GORM 模型和查询代码
 
 ## 安装
 
@@ -59,32 +58,9 @@ aresctl generate crud product
 aresctl openapi
 ```
 
-这将通过分析以下内容在项目根目录生成 `openapi.yaml` 文件：
+这将通过分析以下内容在项目根目录生成 `openapi.json` 文件：
 - `internal/server/` 中的路由定义
 - `api/` 中的 API 结构
-
-### 生成 GORM 代码
-
-在项目根目录运行：
-
-```bash
-aresctl gen
-```
-
-`gen` 命令从当前目录读取 `gorm.yaml` 配置文件。
-
-最小 `gorm.yaml` 配置示例（仅支持 MySQL）：
-
-```yaml
-version: "0.1"
-database:
-  dsn: "user:pass@tcp(127.0.0.1:3306)/your_db?charset=utf8mb4&parseTime=True&loc=Local"
-  db: "mysql"
-  tables: []
-  outPath: "./dao/query"
-```
-
-如果 `tables` 为空，则会为所有表生成代码。
 
 ## 项目结构
 
@@ -98,7 +74,7 @@ your-project/
 ├── api/
 │   ├── user.go              # 请求/响应结构
 │   └── response.go          # 通用响应类型
-└── openapi.yaml             # 生成的文件
+└── openapi.json             # 生成的文件
 ```
 
 ### 路由定义格式
@@ -147,7 +123,6 @@ aresctl --help
 aresctl new --help
 aresctl generate --help
 aresctl openapi --help
-aresctl gen --help
 ```
 
 ## 开发

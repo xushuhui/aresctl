@@ -97,7 +97,7 @@ func (c *OpenAPICmd) Run() error {
 	if err := generateOpenAPI(); err != nil {
 		return fmt.Errorf("generating OpenAPI: %w", err)
 	}
-	fmt.Println("✓ Generated openapi.yaml successfully")
+	fmt.Println("✓ Generated openapi.json successfully")
 	return nil
 }
 
@@ -109,7 +109,7 @@ func generateOpenAPI() error {
 
 	routeDir := filepath.Join(cwd, "internal", "server")
 	apiDir := filepath.Join(cwd, "api")
-	outputFile := filepath.Join(cwd, "openapi.yaml")
+	outputFile := filepath.Join(cwd, "openapi.json")
 
 	if _, err := os.Stat(routeDir); os.IsNotExist(err) {
 		return fmt.Errorf("route directory not found: %s", routeDir)
@@ -118,6 +118,5 @@ func generateOpenAPI() error {
 		return fmt.Errorf("api directory not found: %s", apiDir)
 	}
 
-	GenerateOpenAPI(routeDir, apiDir, outputFile)
-	return nil
+	return GenerateOpenAPI(routeDir, apiDir, outputFile)
 }

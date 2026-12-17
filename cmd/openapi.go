@@ -1,103 +1,113 @@
 package cmd
 
 import (
+	"encoding/json"
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
-
-	"gopkg.in/yaml.v3"
 )
 
 type OpenAPI struct {
-	OpenAPI    string              `yaml:"openapi"`
-	Info       Info                `yaml:"info"`
-	Paths      map[string]PathItem `yaml:"paths"`
-	Components Components          `yaml:"components"`
+	OpenAPI    string              `json:"openapi"`
+	Info       Info                `json:"info"`
+	Paths      map[string]PathItem `json:"paths"`
+	Components Components          `json:"components"`
 }
 
 type Info struct {
-	Title   string `yaml:"title"`
-	Version string `yaml:"version"`
+	Title   string `json:"title"`
+	Version string `json:"version"`
 }
 
 type PathItem struct {
-	Get    *Operation `yaml:"get,omitempty"`
-	Post   *Operation `yaml:"post,omitempty"`
-	Put    *Operation `yaml:"put,omitempty"`
-	Delete *Operation `yaml:"delete,omitempty"`
+	Get    *Operation `json:"get,omitempty"`
+	Post   *Operation `json:"post,omitempty"`
+	Put    *Operation `json:"put,omitempty"`
+	Delete *Operation `json:"delete,omitempty"`
 }
 
 type Operation struct {
-	Summary     string              `yaml:"summary,omitempty"`
-	Tags        []string            `yaml:"tags,omitempty"`
-	Parameters  []Parameter         `yaml:"parameters,omitempty"`
-	RequestBody *RequestBody        `yaml:"requestBody,omitempty"`
-	Responses   map[string]Response `yaml:"responses"`
+	Summary     string              `json:"summary,omitempty"`
+	Tags        []string            `json:"tags,omitempty"`
+	Parameters  []Parameter         `json:"parameters,omitempty"`
+	RequestBody *RequestBody        `json:"requestBody,omitempty"`
+	Responses   map[string]Response `json:"responses"`
 }
 
 type Parameter struct {
-	Name        string `yaml:"name"`
-	In          string `yaml:"in"`
-	Required    bool   `yaml:"required"`
-	Description string `yaml:"description,omitempty"`
-	Schema      Schema `yaml:"schema"`
+	Name        string `json:"name"`
+	In          string `json:"in"`
+	Required    bool   `json:"required"`
+	Description string `json:"description,omitempty"`
+	Schema      Schema `json:"schema"`
 }
 
 type RequestBody struct {
-	Required bool                       `yaml:"required"`
-	Content  map[string]MediaTypeObject `yaml:"content"`
+	Required bool                       `json:"required"`
+	Content  map[string]MediaTypeObject `json:"content"`
 }
 
 type MediaTypeObject struct {
-	Schema SchemaRef `yaml:"schema"`
+	Schema SchemaRef `json:"schema"`
 }
 
 type Response struct {
-	Description string                     `yaml:"description"`
-	Content     map[string]MediaTypeObject `yaml:"content,omitempty"`
+	Description string                     `json:"description"`
+	Content     map[string]MediaTypeObject `json:"content,omitempty"`
 }
 
 type Schema struct {
-	Type string `yaml:"type"`
+	Type string `json:"type"`
 }
 
 type SchemaRef struct {
-	Ref string `yaml:"$ref,omitempty"`
+	Ref string `json:"$ref,omitempty"`
 }
 
 type Components struct {
-	Schemas map[string]SchemaObject `yaml:"schemas"`
+	Schemas map[string]SchemaObject `json:"schemas"`
 }
 
 type SchemaObject struct {
-	Type        string                 `yaml:"type"`
-	Description string                 `yaml:"description,omitempty"`
-	Properties  map[string]PropertyDef `yaml:"properties,omitempty"`
+	Type        string                 `json:"type"`
+	Description string                 `json:"description,omitempty"`
+	Properties  map[string]PropertyDef `json:"properties,omitempty"`
 }
 
 type PropertyDef struct {
-	Type        string     `yaml:"type,omitempty"`
-	Description string     `yaml:"description,omitempty"`
-	Items       *SchemaRef `yaml:"items,omitempty"`
-	Format      string     `yaml:"format,omitempty"`
-	Ref         string     `yaml:"$ref,omitempty"`
+	Type        string     `json:"type,omitempty"`
+	Description string     `json:"description,omitempty"`
+	Items       *SchemaRef `json:"items,omitempty"`
+	Format      string     `json:"format,omitempty"`
+	Ref         string     `json:"$ref,omitempty"`
 }
 
 type Route struct {
-	Method  string
-	Path    string
-	Handler string
-	Comment string
-	Tag     string
+	Resource string
+	Method   string
+	Path     string
+	Handler  string
+	Comment  string
+	Tag      string
 }
 
-func GenerateOpenAPI(routeDir, apiDir, outputFile string) {
-	routes := parseRoutesFromDir(routeDir)
-	schemas := parseSchemas(apiDir)
-
+func GenerateOpenAPI(routeDir, apiDir, outputFile string) error {
+	var routes []Route
+	err := walkGoFiles(routeDir, func(fset *token.FileSet, node *ast.File) {
+		routes = append(routes, parseRoutes(fset, node)...)
+	})
+	if err != nil {
+		return fmt.Errorf("parse routes: %w", err)
+	}
+	schemas, err := parseSchemas(apiDir)
+	if err != nil {
+		return fmt.Errorf("parse schemas: %w", err)
+	}
 	openapi := OpenAPI{
 		OpenAPI: "3.0.0",
 		Info: Info{
@@ -108,105 +118,113 @@ func GenerateOpenAPI(routeDir, apiDir, outputFile string) {
 		Components: Components{Schemas: schemas},
 	}
 
-	data, _ := yaml.Marshal(openapi)
-	os.WriteFile(outputFile, data, 0644)
+	data, err := json.MarshalIndent(openapi, "", "  ")
+	if err != nil {
+		return fmt.Errorf("encode OpenAPI: %w", err)
+	}
+	return os.WriteFile(outputFile, append(data, '\n'), 0o644)
 }
 
-func parseRoutesFromDir(dir string) []Route {
-	var routes []Route
-
-	filepath.Walk(dir, func(path string, info os.FileInfo, err error) error {
-		if err != nil || !strings.HasSuffix(path, ".go") {
+func walkGoFiles(dir string, visit func(*token.FileSet, *ast.File)) error {
+	return filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
 			return err
 		}
-
-		fileRoutes := parseRoutes(path)
-		routes = append(routes, fileRoutes...)
-
+		if d.IsDir() || !strings.HasSuffix(path, ".go") {
+			return nil
+		}
+		fset := token.NewFileSet()
+		node, err := parser.ParseFile(fset, path, nil, parser.ParseComments)
+		if err != nil {
+			return err
+		}
+		visit(fset, node)
 		return nil
 	})
-
-	return routes
 }
 
-func parseRoutes(file string) []Route {
-	fset := token.NewFileSet()
-	node, _ := parser.ParseFile(fset, file, nil, parser.ParseComments)
+// SIMPLIFICATION: Only direct calls with literal paths are supported.
+// Resolve identifiers if templates start using constants for route paths.
+func routeCall(expr ast.Expr, groups map[string]string) (string, string, []ast.Expr) {
+	call, ok := expr.(*ast.CallExpr)
+	if !ok || len(call.Args) == 0 {
+		return "", "", nil
+	}
+	sel, ok := call.Fun.(*ast.SelectorExpr)
+	if !ok {
+		return "", "", nil
+	}
+	lit, ok := call.Args[0].(*ast.BasicLit)
+	if !ok || lit.Kind != token.STRING {
+		return "", "", nil
+	}
+	path, err := strconv.Unquote(lit.Value)
+	if err != nil {
+		return "", "", nil
+	}
+	if receiver, ok := sel.X.(*ast.Ident); ok {
+		path = groups[receiver.Name] + path
+	}
+	return sel.Sel.Name, path, call.Args[1:]
+}
 
+func parseRoutes(fset *token.FileSet, node *ast.File) []Route {
 	var routes []Route
-
 	for _, decl := range node.Decls {
 		fn, ok := decl.(*ast.FuncDecl)
-		if !ok {
+		if !ok || fn.Body == nil {
 			continue
 		}
-
+		groups := map[string]string{}
 		for _, stmt := range fn.Body.List {
-			exprStmt, ok := stmt.(*ast.ExprStmt)
-			if !ok {
-				continue
-			}
-
-			call, ok := exprStmt.X.(*ast.CallExpr)
-			if !ok {
-				continue
-			}
-
-			sel, ok := call.Fun.(*ast.SelectorExpr)
-			if !ok {
-				continue
-			}
-
-			method := strings.ToUpper(sel.Sel.Name)
-			if method != "GET" && method != "POST" && method != "PUT" && method != "DELETE" {
-				continue
-			}
-
-			if len(call.Args) >= 2 {
-				if lit, ok := call.Args[0].(*ast.BasicLit); ok {
-					path := strings.Trim(lit.Value, `"`)
-					handler := ""
-					if sel2, ok := call.Args[1].(*ast.SelectorExpr); ok {
-						handler = sel2.Sel.Name
-					}
-
-					comment := ""
-					tag := ""
-					for _, cg := range node.Comments {
-						if cg.End() < exprStmt.Pos() && fset.Position(cg.End()).Line == fset.Position(exprStmt.Pos()).Line-1 {
-							text := strings.TrimSpace(strings.TrimPrefix(cg.Text(), "//"))
-							if strings.Contains(text, "@tag") {
-								parts := strings.SplitN(text, "@tag", 2)
-								comment = strings.TrimSpace(parts[0])
-								if len(parts) == 2 {
-									tag = strings.TrimSpace(parts[1])
-								}
-							} else {
-								comment = text
-							}
-							break
+			switch st := stmt.(type) {
+			case *ast.AssignStmt:
+				if len(st.Lhs) != 1 || len(st.Rhs) != 1 {
+					continue
+				}
+				name, ok := st.Lhs[0].(*ast.Ident)
+				if !ok {
+					continue
+				}
+				method, path, _ := routeCall(st.Rhs[0], groups)
+				if method == "Group" {
+					groups[name.Name] = path
+				} else {
+					delete(groups, name.Name)
+				}
+			case *ast.ExprStmt:
+				method, path, args := routeCall(st.X, groups)
+				method = strings.ToUpper(method)
+				if len(args) == 0 || (method != "GET" && method != "POST" && method != "PUT" && method != "DELETE") {
+					continue
+				}
+				route := Route{Method: method, Path: path}
+				if handler, ok := args[0].(*ast.SelectorExpr); ok {
+					route.Handler = handler.Sel.Name
+					if id, ok := handler.X.(*ast.Ident); ok {
+						if base, ok := strings.CutSuffix(id.Name, "Handler"); ok && base != "" {
+							route.Resource = capitalize(base)
 						}
 					}
-
-					routes = append(routes, Route{Method: method, Path: path, Handler: handler, Comment: comment, Tag: tag})
 				}
+				for _, cg := range node.Comments {
+					if fset.Position(cg.End()).Line == fset.Position(st.Pos()).Line-1 {
+						summary, tag, _ := strings.Cut(cg.Text(), "@tag")
+						route.Comment = strings.TrimSpace(summary)
+						route.Tag = strings.TrimSpace(tag)
+						break
+					}
+				}
+				routes = append(routes, route)
 			}
 		}
 	}
 	return routes
 }
 
-func parseSchemas(dir string) map[string]SchemaObject {
+func parseSchemas(dir string) (map[string]SchemaObject, error) {
 	schemas := make(map[string]SchemaObject)
-
-	filepath.Walk(dir, func(path string, info os.FileInfo, err error) error {
-		if err != nil || !strings.HasSuffix(path, ".go") {
-			return err
-		}
-
-		fset := token.NewFileSet()
-		node, _ := parser.ParseFile(fset, path, nil, parser.ParseComments)
-
+	err := walkGoFiles(dir, func(fset *token.FileSet, node *ast.File) {
 		commentsByLine := make(map[int]string)
 		for _, cg := range node.Comments {
 			for _, comment := range cg.List {
@@ -347,18 +365,20 @@ func parseSchemas(dir string) map[string]SchemaObject {
 			}
 			return true
 		})
-		return nil
 	})
-
-	schemas["ErrorResponse"] = SchemaObject{
-		Type: "object",
-		Properties: map[string]PropertyDef{
-			"code":    {Type: "integer", Description: "错误码"},
-			"message": {Type: "string", Description: "错误信息"},
-		},
+	if err != nil {
+		return nil, err
 	}
-
-	return schemas
+	if _, ok := schemas["ErrorResponse"]; !ok {
+		schemas["ErrorResponse"] = SchemaObject{
+			Type: "object",
+			Properties: map[string]PropertyDef{
+				"code":    {Type: "integer", Description: "错误码"},
+				"message": {Type: "string", Description: "错误信息"},
+			},
+		}
+	}
+	return schemas, nil
 }
 
 func mapGoType(goType string) string {
@@ -387,7 +407,7 @@ func buildPaths(routes []Route, schemas map[string]SchemaObject) map[string]Path
 	paths := make(map[string]PathItem)
 
 	for _, route := range routes {
-		path := strings.ReplaceAll(route.Path, "{id}", "{id}")
+		path := route.Path
 
 		item := paths[path]
 		op := buildOperation(route, schemas)
@@ -436,8 +456,20 @@ func buildOperation(route Route, schemas map[string]SchemaObject) *Operation {
 		op.Parameters = append(op.Parameters, queryParams...)
 	}
 
-	requestSchema := inferRequestSchema(route.Handler, route.Method)
-	if requestSchema != "" {
+	for _, part := range strings.Split(route.Path, "/") {
+		if strings.HasPrefix(part, "{") && strings.HasSuffix(part, "}") {
+			op.Parameters = append(op.Parameters, Parameter{Name: strings.Trim(part, "{}"), In: "path", Required: true, Schema: Schema{Type: "string"}})
+		}
+	}
+	schemaName := func(suffix string) string {
+		for _, name := range []string{route.Handler + suffix, route.Handler + route.Resource + suffix} {
+			if _, ok := schemas[name]; ok {
+				return name
+			}
+		}
+		return ""
+	}
+	if requestSchema := schemaName("Request"); requestSchema != "" && (route.Method == "POST" || route.Method == "PUT") {
 		op.RequestBody = &RequestBody{
 			Required: true,
 			Content: map[string]MediaTypeObject{
@@ -446,7 +478,12 @@ func buildOperation(route Route, schemas map[string]SchemaObject) *Operation {
 		}
 	}
 
-	responseSchema := inferResponseSchema(route.Handler, route.Method)
+	responseSchema := schemaName("Response")
+	if responseSchema == "" && route.Handler == "Get" && route.Resource != "" {
+		if _, ok := schemas[route.Resource+"Response"]; ok {
+			responseSchema = route.Resource + "Response"
+		}
+	}
 	if responseSchema != "" {
 		op.Responses["200"] = Response{
 			Description: "Success",
@@ -490,16 +527,4 @@ func getQueryParametersForHandler(handler string, schemas map[string]SchemaObjec
 	}
 
 	return []Parameter{}
-}
-
-func inferResponseSchema(handler, method string) string {
-	return handler + "Response"
-}
-
-func inferRequestSchema(handler, method string) string {
-	if method != "POST" && method != "PUT" {
-		return ""
-	}
-
-	return handler + "Request"
 }

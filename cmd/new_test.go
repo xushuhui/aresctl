@@ -12,7 +12,6 @@ func TestRewriteGoMod(t *testing.T) {
 go 1.24.5
 
 require (
-	github.com/go-redis/redis/v8 v8.11.5
 	github.com/go-sql-driver/mysql v1.7.1
 	github.com/xushuhui/ares v0.0.0
 )
