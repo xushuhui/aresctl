@@ -9,8 +9,8 @@ import (
 )
 
 type GenerateCmd struct {
-	Type string `arg:"" help:"Code type to generate: handler or crud."`
-	Name string `arg:"" help:"Name to generate code for."`
+	Type string
+	Name string
 }
 
 func (c *GenerateCmd) Run() error {
@@ -83,12 +83,12 @@ func (h *{{.TypeName}}Handler) Get(ctx *ares.Context) error {
 	}
 
 	// TODO: Implement get logic
-	return ctx.JSON(200, map[string]interface{}{"id": id, "message": "{{.TypeName}} details"})
+	return ctx.JSON(200, map[string]any{"id": id, "message": "{{.TypeName}} details"})
 }
 
 func (h *{{.TypeName}}Handler) List(ctx *ares.Context) error {
 	// TODO: Implement list logic
-	return ctx.JSON(200, map[string]interface{}{"items": []interface{}{}, "total": 0})
+	return ctx.JSON(200, map[string]any{"items": []any{}, "total": 0})
 }
 
 func (h *{{.TypeName}}Handler) Update(ctx *ares.Context) error {
@@ -98,7 +98,7 @@ func (h *{{.TypeName}}Handler) Update(ctx *ares.Context) error {
 	}
 
 	// TODO: Implement update logic
-	return ctx.JSON(200, map[string]interface{}{"id": id, "message": "{{.TypeName}} updated"})
+	return ctx.JSON(200, map[string]any{"id": id, "message": "{{.TypeName}} updated"})
 }
 
 func (h *{{.TypeName}}Handler) Delete(ctx *ares.Context) error {

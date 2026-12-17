@@ -5,10 +5,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 )
 
 type NewCmd struct {
-	ProjectName string `arg:"" name:"project-name" help:"Project name to create."`
+	ProjectName string
 }
 
 func (c *NewCmd) Run() error {
@@ -21,6 +22,27 @@ func (c *NewCmd) Run() error {
 	fmt.Printf("  docker-compose -f deploy/docker-compose.yml up -d\n")
 	fmt.Printf("  go run main.go\n")
 	return nil
+}
+
+// rewriteGoMod updates the module path in a cloned ares-layout go.mod and
+// strips any local replace directives pointing to a developer machine path.
+func rewriteGoMod(content []byte, projectName string) []byte {
+	lines := strings.Split(string(content), "\n")
+	out := make([]string, 0, len(lines))
+	replacedModule := false
+	for _, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if !replacedModule && strings.HasPrefix(trimmed, "module ") {
+			out = append(out, "module "+projectName)
+			replacedModule = true
+			continue
+		}
+		if strings.HasPrefix(trimmed, "replace ") && strings.Contains(trimmed, "=> /") {
+			continue
+		}
+		out = append(out, line)
+	}
+	return []byte(strings.TrimRight(strings.Join(out, "\n"), "\n") + "\n")
 }
 
 func createNewProject(projectName string) error {
@@ -44,15 +66,14 @@ func createNewProject(projectName string) error {
 		return fmt.Errorf("failed to remove .git directory: %w", err)
 	}
 
-	// Update go.mod with new module name
+	// Update go.mod with new module name while preserving template dependencies
 	goModPath := filepath.Join(projectName, "go.mod")
-	_, err := os.ReadFile(goModPath)
+	content, err := os.ReadFile(goModPath)
 	if err != nil {
 		return fmt.Errorf("failed to read go.mod: %w", err)
 	}
 
-	// Replace module name
-	newContent := []byte(fmt.Sprintf("module %s\n\ngo 1.23\n\nrequire (\n\tgithub.com/go-redis/redis/v8 v8.11.5\n\tgithub.com/lib/pq v1.10.9\n\tgithub.com/xushuhui/ares v0.1.0\n)\n", projectName))
+	newContent := rewriteGoMod(content, projectName)
 	if err := os.WriteFile(goModPath, newContent, 0644); err != nil {
 		return fmt.Errorf("failed to update go.mod: %w", err)
 	}
