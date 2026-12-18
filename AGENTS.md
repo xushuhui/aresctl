@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-`aresctl` is the zero-dependency CLI companion of the [Ares](https://github.com/xushuhui/ares) Go web framework (module `github.com/xushuhui/aresctl`, Go 1.23+, Go standard library only). Three subcommands: scaffold a project (`new`), generate handler/CRUD boilerplate (`generate`), and generate an OpenAPI 3.0 JSON spec from source comments (`openapi`). Not a library; no exported API consumed elsewhere.
+`aresctl` is the zero-dependency CLI companion of the [Ares](https://github.com/xushuhui/ares) Go web framework (module `github.com/xushuhui/aresctl`, Go 1.27.0+, Go standard library only). Three subcommands: scaffold a project (`new`), generate handler/CRUD boilerplate (`generate`), and generate an OpenAPI 3.0 JSON spec from source comments (`openapi`). Not a library; no exported API consumed elsewhere.
 
 ## Architecture & Data Flow
 
@@ -39,7 +39,7 @@ gofumpt -l cmd/
 
 ## Runtime/Tooling Preferences
 
-- Go 1.23+ toolchain, standard library only (zero third-party dependencies in `go.mod`). Adding a module requires explicit approval.
+- Go 1.27.0+ toolchain, standard library only (zero third-party dependencies in `go.mod`). Adding a module requires explicit approval.
 - External requirements by command: `new` needs `git` binary + network to github.com; `generate` and `openapi` use local filesystem only.
 - Commands mutate the current directory; never run them from the repo root during development.
 

@@ -46,12 +46,10 @@ func rewriteGoMod(content []byte, projectName string) []byte {
 }
 
 func createNewProject(projectName string) error {
-	// Check if directory already exists
 	if _, err := os.Stat(projectName); !os.IsNotExist(err) {
 		return fmt.Errorf("directory '%s' already exists", projectName)
 	}
 
-	// Clone ares-layout repository
 	fmt.Printf("Cloning ares-layout template...\n")
 	cmd := exec.Command("git", "clone", "https://github.com/xushuhui/ares-layout.git", projectName)
 	cmd.Stdout = os.Stdout
@@ -60,7 +58,6 @@ func createNewProject(projectName string) error {
 		return fmt.Errorf("failed to clone template: %w", err)
 	}
 
-	// Remove .git directory
 	gitDir := filepath.Join(projectName, ".git")
 	if err := os.RemoveAll(gitDir); err != nil {
 		return fmt.Errorf("failed to remove .git directory: %w", err)
@@ -74,15 +71,13 @@ func createNewProject(projectName string) error {
 	}
 
 	newContent := rewriteGoMod(content, projectName)
-	if err := os.WriteFile(goModPath, newContent, 0644); err != nil {
+	if err := os.WriteFile(goModPath, newContent, 0o644); err != nil {
 		return fmt.Errorf("failed to update go.mod: %w", err)
 	}
 
-	// Initialize new git repository
 	cmd = exec.Command("git", "init")
 	cmd.Dir = projectName
 	if err := cmd.Run(); err != nil {
-		// Not critical, just warn
 		fmt.Printf("Warning: failed to initialize git repository\n")
 	}
 

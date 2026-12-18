@@ -9,7 +9,7 @@ import (
 func TestRewriteGoMod(t *testing.T) {
 	in := `module ares-layout
 
-go 1.24.5
+go 1.27.0
 
 require (
 	github.com/go-sql-driver/mysql v1.7.1
@@ -28,6 +28,9 @@ replace github.com/xushuhui/ares => /Users/xsh/gp/ares
 	}
 	if !strings.Contains(got, "github.com/go-sql-driver/mysql v1.7.1") {
 		t.Fatalf("expected template dependencies to be preserved, got:\n%s", got)
+	}
+	if !strings.Contains(got, "go 1.27.0") {
+		t.Fatalf("expected template Go version to be preserved, got:\n%s", got)
 	}
 }
 

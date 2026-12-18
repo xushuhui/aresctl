@@ -12,6 +12,8 @@ Command-line tool for the [Ares](https://github.com/xushuhui/ares) framework. Ar
 
 ## Installation
 
+Requires Go 1.27.0 or higher.
+
 ```bash
 go install github.com/xushuhui/aresctl@latest
 ```

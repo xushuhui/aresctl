@@ -32,7 +32,6 @@ func generateCode(genType, name string) error {
 	}
 }
 
-// capitalize capitalizes the first letter of a string
 func capitalize(s string) string {
 	if s == "" {
 		return s
@@ -41,12 +40,10 @@ func capitalize(s string) string {
 }
 
 func generateHandler(name string) error {
-	// Capitalize first letter for type names
 	typeName := capitalize(name)
 
-	// Create handler file
 	handlerDir := "internal/handler"
-	if err := os.MkdirAll(handlerDir, 0755); err != nil {
+	if err := os.MkdirAll(handlerDir, 0o755); err != nil {
 		return fmt.Errorf("failed to create handler directory: %w", err)
 	}
 
@@ -139,14 +136,12 @@ func generateCRUD(name string) error {
 	typeName := capitalize(name)
 	lowerName := strings.ToLower(name)
 
-	// Generate handler
 	if err := generateHandler(name); err != nil {
 		return err
 	}
 
-	// Generate API types
 	apiDir := "api"
-	if err := os.MkdirAll(apiDir, 0755); err != nil {
+	if err := os.MkdirAll(apiDir, 0o755); err != nil {
 		return fmt.Errorf("failed to create api directory: %w", err)
 	}
 

@@ -12,6 +12,8 @@
 
 ## 安装
 
+需要 Go 1.27.0 或更高版本。
+
 ```bash
 go install github.com/xushuhui/aresctl@latest
 ```
